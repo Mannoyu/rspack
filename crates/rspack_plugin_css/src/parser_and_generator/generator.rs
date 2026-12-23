@@ -3,11 +3,12 @@ use std::borrow::Cow;
 use once_cell::sync::OnceCell;
 use rspack_collections::IdentifierMap;
 use rspack_core::{
-  ChunkGraph, Compilation, Context, CssBuildInfo, CssExportType, CssModuleRenderCondition,
-  DependenciesBlock, Dependency, DependencyCodeGeneration, DependencyId, DependencyType,
-  ExternalModule, GenerateContext, Module, ModuleArgument, ModuleIdentifier, ModuleInitFragments,
-  RESERVED_IDENTIFIER, RuntimeGlobals, SourceType, TemplateContext, UsageState, UsedNameItem,
-  css_module_render_conditions_identifier, property_name,
+  BuildMetaExportsType, ChunkGraph, Compilation, Context, CssBuildInfo, CssExportType,
+  CssModuleRenderCondition, DependenciesBlock, Dependency, DependencyCodeGeneration, DependencyId,
+  DependencyType, ExternalModule, GenerateContext, Module, ModuleArgument, ModuleIdentifier,
+  ModuleInitFragments, NAMESPACE_OBJECT_EXPORT, RESERVED_IDENTIFIER, RuntimeGlobals, SourceType,
+  TemplateContext, UsageState, UsedNameItem, css_module_render_conditions_identifier,
+  property_name,
   rspack_sources::{BoxSource, OriginalSource, RawStringSource, ReplaceSource, Source, SourceExt},
   to_identifier,
 };
@@ -269,6 +270,23 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
     self.prepare_outputs(false)?;
     if self.generate_context.concatenation_scope.is_some() {
       let exports = self.collect_used_css_exports();
+      if self.module.build_meta().exports_type == BuildMetaExportsType::Default {
+        if let Some(scope) = self.generate_context.concatenation_scope.as_mut() {
+          scope.register_namespace_export(NAMESPACE_OBJECT_EXPORT);
+        }
+        let (exports_object, proto_value) = self.stringified_exports(exports);
+        let define_proto = proto_value.map_or_else(String::new, |value| {
+          render_define_proto_property(NAMESPACE_OBJECT_EXPORT, &value)
+        });
+        return Ok(concat_string!(
+          "var ",
+          NAMESPACE_OBJECT_EXPORT,
+          " = ",
+          exports_object,
+          ";\n",
+          define_proto
+        ));
+      }
       return self.concat_css_exports_inner(None, exports);
     }
 
