@@ -8,7 +8,7 @@
 - Bundle: style_module_css.chunk.CURRENT_HASH.js
 - Manifest: main.LAST_HASH.hot-update.json, size: 134
 - Update: main.LAST_HASH.hot-update.js, size: 318
-- Update: style_module_css.LAST_HASH.hot-update.js, size: 589
+- Update: style_module_css.LAST_HASH.hot-update.js, size: 573
 
 ## Manifest
 
@@ -64,18 +64,17 @@ __webpack_require__.hmrV["style_module_css"] = "CHUNK_VERSION";
 "use strict";
 self["rspackHotUpdate"]("style_module_css", {
 "./style.module.css"(module, __unused_rspack_exports, __webpack_require__) {
-var exports = {
+__webpack_require__.r(module.exports = {
   "class-other": "style_module_css-class-other",
-};
+});
 // only invalidate when locals change
-var stringified_exports = JSON.stringify(exports);
+var stringified_exports = JSON.stringify(module.exports);
 if (module.hot.data && module.hot.data.exports && module.hot.data.exports != stringified_exports) {
   module.hot.invalidate();
 } else {
   module.hot.accept();
 }
 module.hot.dispose(function(data) { data.exports = stringified_exports; });
-__webpack_require__.r(module.exports = exports);
 
 
 },

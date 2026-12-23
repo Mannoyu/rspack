@@ -265,36 +265,25 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
     let (ns_obj, left, right) = self.render_namespace_object_parts();
 
     let used_exports = self.collect_used_css_exports();
-    let exports_str = if !used_exports.is_empty() {
-      let (decl_name, exports_string) = self.stringified_exports(used_exports);
-      let hmr_code = self.render_exports_hmr(decl_name);
-      let module_argument = self.module_argument();
-      concat_string!(
-        exports_string,
-        "\n",
-        hmr_code,
-        "\n",
-        ns_obj,
-        left,
-        module_argument,
-        ".exports = ",
-        decl_name,
-        right,
-        ";\n"
+    let (exports_object, hmr_code) = if !used_exports.is_empty() {
+      (
+        self.stringified_exports(used_exports),
+        self.render_exports_hmr(),
       )
     } else {
-      let hmr_code = self.render_accept_hmr();
-      let module_argument = self.module_argument();
-      concat_string!(
-        ns_obj,
-        left,
-        module_argument,
-        ".exports = {}",
-        right,
-        ";\n",
-        hmr_code
-      )
+      ("{}".to_string(), self.render_accept_hmr())
     };
+    let module_argument = self.module_argument();
+    let exports_str = concat_string!(
+      ns_obj,
+      left,
+      module_argument,
+      ".exports = ",
+      exports_object,
+      right,
+      ";\n",
+      hmr_code
+    );
 
     Ok(exports_str)
   }
@@ -850,17 +839,14 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
     let used_exports = self.collect_used_css_exports();
 
     if !used_exports.is_empty() {
-      let (decl_name, exports_string) = self.stringified_exports(used_exports);
+      let exports_object = self.stringified_exports(used_exports);
       concat_string!(
         prelude,
-        exports_string,
-        "\n",
         ns_obj,
         left,
         module_argument,
-        ".exports = Object.assign({}, ",
-        decl_name,
-        ")",
+        ".exports = ",
+        exports_object,
         right,
         ";\n",
         module_argument,
@@ -1130,7 +1116,11 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
   fn stringified_exports<'b>(
     &mut self,
     exports: FxIndexMap<&'b str, &'b CssIcssExportDependency>,
-  ) -> (&'static str, String) {
+  ) -> String {
+    if exports.is_empty() {
+      return "{}".to_string();
+    }
+
     let module = self.module;
     let compilation = self.generate_context.compilation;
     let runtime = self.generate_context.runtime;
@@ -1156,29 +1146,26 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
       stringified_exports.push_str(",\n");
     }
 
-    let decl_name = "exports";
-    let exports_source = concat_string!("var ", decl_name, " = {\n", stringified_exports, "};");
-    (decl_name, exports_source)
+    concat_string!("{\n", stringified_exports, "}")
   }
 
-  fn render_exports_hmr<'b>(&mut self, decl_name: &str) -> Cow<'b, str> {
-    let with_hmr = self.with_hmr;
+  fn render_exports_hmr(&mut self) -> String {
+    if !self.with_hmr {
+      return String::new();
+    }
+
     let accept = self.render_accept_hmr();
     let module_argument = self.module_argument();
 
-    if with_hmr {
-      Cow::Owned(format!(
-        "// only invalidate when locals change
-var stringified_exports = JSON.stringify({decl_name});
+    format!(
+      "// only invalidate when locals change
+var stringified_exports = JSON.stringify({module_argument}.exports);
 if ({module_argument}.hot.data && {module_argument}.hot.data.exports && {module_argument}.hot.data.exports != stringified_exports) {{
   {module_argument}.hot.invalidate();
 }} else {{
   {accept}}}
-{module_argument}.hot.dispose(function(data) {{ data.exports = stringified_exports; }});"
-      ))
-    } else {
-      Cow::Borrowed("")
-    }
+{module_argument}.hot.dispose(function(data) {{ data.exports = stringified_exports; }});\n"
+    )
   }
 
   fn render_accept_hmr(&mut self) -> String {

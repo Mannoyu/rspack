@@ -8,8 +8,8 @@
 - Bundle: main.mjs
 - Bundle: style2_module_css.chunk.mjs
 - Manifest: main.LAST_HASH.hot-update.json.mjs, size: 161
-- Update: main.LAST_HASH.hot-update.mjs, size: 914
-- Update: style2_module_css.LAST_HASH.hot-update.mjs, size: 607
+- Update: main.LAST_HASH.hot-update.mjs, size: 898
+- Update: style2_module_css.LAST_HASH.hot-update.mjs, size: 591
 
 ## Manifest
 
@@ -37,18 +37,17 @@
 export const __rspack_esm_ids = ["main"];
 export const __webpack_modules__ = {
 "./style.module.css"(module, __unused_rspack_exports, __webpack_require__) {
-var exports = {
+__webpack_require__.r(module.exports = {
   "class-other": "style_module_css-class-other",
-};
+});
 // only invalidate when locals change
-var stringified_exports = JSON.stringify(exports);
+var stringified_exports = JSON.stringify(module.exports);
 if (module.hot.data && module.hot.data.exports && module.hot.data.exports != stringified_exports) {
   module.hot.invalidate();
 } else {
   module.hot.accept();
 }
 module.hot.dispose(function(data) { data.exports = stringified_exports; });
-__webpack_require__.r(module.exports = exports);
 
 
 },
@@ -85,18 +84,17 @@ __webpack_require__.hmrV["style2_module_css"] = "CHUNK_VERSION";
 export const __rspack_esm_ids = ["style2_module_css"];
 export const __webpack_modules__ = {
 "./style2.module.css"(module, __unused_rspack_exports, __webpack_require__) {
-var exports = {
+__webpack_require__.r(module.exports = {
   "bar": "style2_module_css-bar",
-};
+});
 // only invalidate when locals change
-var stringified_exports = JSON.stringify(exports);
+var stringified_exports = JSON.stringify(module.exports);
 if (module.hot.data && module.hot.data.exports && module.hot.data.exports != stringified_exports) {
   module.hot.invalidate();
 } else {
   module.hot.accept();
 }
 module.hot.dispose(function(data) { data.exports = stringified_exports; });
-__webpack_require__.r(module.exports = exports);
 
 
 },

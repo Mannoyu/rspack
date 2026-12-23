@@ -8,8 +8,8 @@
 - Bundle: hi_txt.chunk.CURRENT_HASH.js
 - Bundle: stylesheet_css.chunk.CURRENT_HASH.js
 - Manifest: main.LAST_HASH.hot-update.json, size: 136
-- Update: main.LAST_HASH.hot-update.js, size: 898
-- Update: stylesheet_css.LAST_HASH.hot-update.js, size: 799
+- Update: main.LAST_HASH.hot-update.js, size: 856
+- Update: stylesheet_css.LAST_HASH.hot-update.js, size: 757
 
 ## Manifest
 
@@ -45,10 +45,9 @@ __webpack_require__.r(module.exports = {
 
 },
 "./text.css"(module, __unused_rspack_exports, __webpack_require__) {
-var exports = {
+__webpack_require__.r(module.exports = {
   "text-class": "text_css-text-class",
-};
-__webpack_require__.r(module.exports = Object.assign({}, exports));
+});
 module.exports.default = ".imported-class-updated {\n\tcolor: purple;\n\tfont-style: italic;\n}\n\n.text_css-text-class {\n\tcolor: red;\n\tfont-size: 14px;\n}\n\n";
 
 
@@ -94,10 +93,9 @@ __webpack_require__.r(module.exports = {
 },
 "./stylesheet.css"(module, __unused_rspack_exports, __webpack_require__) {
 var __css_style_sheet = __webpack_require__.css(".imported-class-updated {\n\tcolor: purple;\n\tfont-style: italic;\n}\n\n.stylesheet_css-sheet-class {\n\tcolor: green;\n\tpadding: 10px;\n}\n\n");
-var exports = {
+__webpack_require__.r(module.exports = {
   "sheet-class": "stylesheet_css-sheet-class",
-};
-__webpack_require__.r(module.exports = Object.assign({}, exports));
+});
 module.exports.default = __css_style_sheet;
 
 

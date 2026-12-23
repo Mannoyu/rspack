@@ -18,11 +18,9 @@ console.log(_style_module_css__rspack_import_0);
 
 },
 "./style.module.css"(module, __unused_rspack_exports, __webpack_require__) {
-var exports = {
+__webpack_require__.r(module.exports = {
   "foo": "./_style.module_./_foo--/__20b4f8357240057a<20b",
-};
-
-__webpack_require__.r(module.exports = exports);
+});
 
 
 },
