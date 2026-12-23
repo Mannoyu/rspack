@@ -7,7 +7,7 @@ use rspack_core::{
   DependenciesBlock, Dependency, DependencyCodeGeneration, DependencyId, DependencyType,
   ExternalModule, GenerateContext, Module, ModuleArgument, ModuleIdentifier, ModuleInitFragments,
   RESERVED_IDENTIFIER, RuntimeGlobals, SourceType, TemplateContext, UsageState, UsedNameItem,
-  css_module_render_conditions_identifier,
+  css_module_render_conditions_identifier, property_name,
   rspack_sources::{BoxSource, OriginalSource, RawStringSource, ReplaceSource, Source, SourceExt},
   to_identifier,
 };
@@ -40,6 +40,16 @@ use crate::{
 fn css_javascript_source_map_module_name(module: &dyn Module, context: &Context) -> String {
   let identifier = module.readable_identifier(context);
   concat_string!("css ", identifier)
+}
+
+fn render_define_proto_property(target: &str, value: &str) -> String {
+  concat_string!(
+    "Object.defineProperty(",
+    target,
+    ", \"__proto__\", { enumerable: true, configurable: true, writable: true, value: ",
+    value,
+    " });\n"
+  )
 }
 
 fn get_prepared_module_id<'id>(
@@ -265,15 +275,16 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
     let (ns_obj, left, right) = self.render_namespace_object_parts();
 
     let used_exports = self.collect_used_css_exports();
-    let (exports_object, hmr_code) = if !used_exports.is_empty() {
-      (
-        self.stringified_exports(used_exports),
-        self.render_exports_hmr(),
-      )
+    let (exports_object, proto_value, hmr_code) = if !used_exports.is_empty() {
+      let (exports_object, proto_value) = self.stringified_exports(used_exports);
+      (exports_object, proto_value, self.render_exports_hmr())
     } else {
-      ("{}".to_string(), self.render_accept_hmr())
+      ("{}".to_string(), None, self.render_accept_hmr())
     };
     let module_argument = self.module_argument();
+    let define_proto = proto_value.map_or_else(String::new, |value| {
+      render_define_proto_property(&concat_string!(module_argument, ".exports"), &value)
+    });
     let exports_str = concat_string!(
       ns_obj,
       left,
@@ -282,6 +293,7 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
       exports_object,
       right,
       ";\n",
+      define_proto,
       hmr_code
     );
 
@@ -839,7 +851,10 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
     let used_exports = self.collect_used_css_exports();
 
     if !used_exports.is_empty() {
-      let exports_object = self.stringified_exports(used_exports);
+      let (exports_object, proto_value) = self.stringified_exports(used_exports);
+      let define_proto = proto_value.map_or_else(String::new, |value| {
+        render_define_proto_property(&concat_string!(module_argument, ".exports"), &value)
+      });
       concat_string!(
         prelude,
         ns_obj,
@@ -849,6 +864,7 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
         exports_object,
         right,
         ";\n",
+        define_proto,
         module_argument,
         ".exports.default = ",
         default_expr,
@@ -1116,18 +1132,24 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
   fn stringified_exports<'b>(
     &mut self,
     exports: FxIndexMap<&'b str, &'b CssIcssExportDependency>,
-  ) -> String {
+  ) -> (String, Option<String>) {
     if exports.is_empty() {
-      return "{}".to_string();
+      return ("{}".to_string(), None);
     }
 
     let module = self.module;
     let compilation = self.generate_context.compilation;
     let runtime = self.generate_context.runtime;
+    let supports_computed_property = compilation
+      .options
+      .output
+      .environment
+      .supports_computed_property();
     let exports_info = compilation
       .exports_info_artifact
       .get_exports_info_data(&module.identifier());
     let mut stringified_exports = String::new();
+    let mut proto_value = None;
 
     for (key, _) in exports {
       let used_name: Cow<'_, str> = {
@@ -1138,15 +1160,32 @@ impl<'a, 'g> CssModuleGenerator<'a, 'g> {
         }
       };
 
-      stringified_exports.push_str("  ");
-      stringified_exports.push_str(&json_stringify_str(&used_name));
-      stringified_exports.push_str(": ");
-      stringified_exports.push_str(&self.render_css_export_content(key));
+      let content = self.render_css_export_content(key);
 
-      stringified_exports.push_str(",\n");
+      if used_name == "__proto__" {
+        if supports_computed_property {
+          stringified_exports.push_str("  [\"__proto__\"]: ");
+          stringified_exports.push_str(&content);
+          stringified_exports.push_str(",\n");
+        } else {
+          proto_value = Some(content);
+        }
+      } else {
+        let key = property_name(&used_name).expect("should format css export property name");
+        stringified_exports.push_str("  ");
+        stringified_exports.push_str(&key);
+        stringified_exports.push_str(": ");
+        stringified_exports.push_str(&content);
+        stringified_exports.push_str(",\n");
+      }
     }
 
-    concat_string!("{\n", stringified_exports, "}")
+    let object = if stringified_exports.is_empty() {
+      "{}".to_string()
+    } else {
+      concat_string!("{\n", stringified_exports, "}")
+    };
+    (object, proto_value)
   }
 
   fn render_exports_hmr(&mut self) -> String {

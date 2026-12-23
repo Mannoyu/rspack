@@ -6,7 +6,7 @@
 ## Asset Files
 - Bundle: bundle.js
 - Manifest: main.LAST_HASH.hot-update.json, size: 28
-- Update: main.LAST_HASH.hot-update.js, size: 653
+- Update: main.LAST_HASH.hot-update.js, size: 651
 
 ## Manifest
 
@@ -43,7 +43,7 @@ module.exports.default = ".bar_css-bar-v2 {\n\tcolor: bar-updated;\n}";
 },
 "./foo.css"(module, __unused_rspack_exports, __webpack_require__) {
 __webpack_require__.r(module.exports = {
-  "foo": "foo_css-foo",
+  foo: "foo_css-foo",
 });
 module.exports.default = ".bar_css-bar-v2 {\n\tcolor: bar-updated;\n}\n\n.foo_css-foo {\n\tcolor: foo;\n}";
 
