@@ -5,7 +5,9 @@ use rspack_hash::{RspackHash, RspackHasher};
 
 use crate::{
   dependency::CssImportDependency,
-  parser_and_generator::walker::{CssModuleGraphSink, CssModuleGraphWalker},
+  parser_and_generator::walker::{
+    CssModuleGraphSink, CssModuleGraphWalker, unwrap_concatenated_module,
+  },
 };
 
 pub(crate) fn hash_css_modules(
@@ -14,6 +16,7 @@ pub(crate) fn hash_css_modules(
   hasher: &mut RspackHasher,
 ) {
   let mut sink = CssHashSink {
+    compilation,
     hasher,
     visited: IdentifierSet::default(),
   };
@@ -24,6 +27,7 @@ pub(crate) fn hash_css_modules(
 }
 
 struct CssHashSink<'a> {
+  compilation: &'a Compilation,
   hasher: &'a mut RspackHasher,
   visited: IdentifierSet,
 }
@@ -33,6 +37,9 @@ impl<'g> CssModuleGraphSink<'g> for CssHashSink<'_> {
   type State = ();
 
   fn visit_module(&mut self, module: &dyn Module) -> bool {
+    let Some(module) = unwrap_concatenated_module(self.compilation, module) else {
+      return false;
+    };
     if !self.visited.insert(module.identifier()) {
       return false;
     }

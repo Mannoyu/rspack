@@ -1,0 +1,4 @@
+.condScreen {
+  composes: shared from "./cond-shared.module.css";
+  color: navy;
+}

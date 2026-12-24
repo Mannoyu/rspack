@@ -1,0 +1,5 @@
+@import "./cond-nested.module.css" (min-width: 600px);
+
+.shared {
+  color: coral;
+}
