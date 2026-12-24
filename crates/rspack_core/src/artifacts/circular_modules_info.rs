@@ -2,7 +2,10 @@ use rayon::prelude::*;
 use rspack_collections::{IdentifierMap, IdentifierSet};
 use smallvec::SmallVec;
 
-use crate::{Compilation, ContextTypePrefix, DependencyType, ModuleGraph, ModuleIdentifier};
+use crate::{
+  Compilation, ContextMode, ContextModule, ContextTypePrefix, DependencyType, ModuleGraph,
+  ModuleIdentifier,
+};
 
 #[derive(Debug, Default)]
 enum CollectState<T> {
@@ -37,7 +40,11 @@ impl CircularModulesInfo {
       if collect_cycle_paths {
         self.cycle_paths = CollectState::Collected(Default::default());
       }
-      let graph = CycleGraph::build(compilation.get_module_graph(), self.cycle_paths().is_some());
+      let graph = CycleGraph::build(
+        compilation.get_module_graph(),
+        collect_modules,
+        collect_cycle_paths,
+      );
       let detector = CycleDetector::new(&graph, self);
       detector.find_circular_modules_info();
     }
@@ -101,19 +108,34 @@ type ModuleEdges = SmallVec<[ModuleIndex; 6]>;
 
 struct CycleGraph {
   modules: Vec<ModuleIdentifier>,
+  source_module_count: usize,
   edges: Vec<ModuleEdges>,
   self_loop_modules: Vec<bool>,
 }
 
 impl CycleGraph {
-  fn build(module_graph: &ModuleGraph, sort_modules: bool) -> Self {
-    let mut modules = module_graph
-      .modules()
-      .filter_map(|(&id, module)| module.build_result().source.is_some().then_some(id))
-      .collect::<Vec<_>>();
+  fn build(module_graph: &ModuleGraph, include_sync_contexts: bool, sort_modules: bool) -> Self {
+    let mut modules = Vec::new();
+    let mut sync_contexts = Vec::new();
+    for (&id, module) in module_graph.modules() {
+      if module.build_result().source.is_some() {
+        modules.push(id);
+      } else if include_sync_contexts
+        && let Some(context) = module.downcast_ref::<ContextModule>()
+        && matches!(
+          context.get_context_options().mode,
+          ContextMode::Sync | ContextMode::Weak
+        )
+      {
+        sync_contexts.push(id);
+      }
+    }
     if sort_modules {
       modules.sort_unstable();
+      sync_contexts.sort_unstable();
     }
+    let source_module_count = modules.len();
+    modules.extend(sync_contexts);
 
     let mut indexes = IdentifierMap::default();
     indexes.reserve(modules.len());
@@ -152,9 +174,14 @@ impl CycleGraph {
 
     Self {
       modules,
+      source_module_count,
       edges,
       self_loop_modules,
     }
+  }
+
+  fn is_source_module(&self, index: ModuleIndex) -> bool {
+    index.to_usize() < self.source_module_count
   }
 
   #[inline]
@@ -191,6 +218,7 @@ struct CycleDetector<'a> {
   next_index: ModuleIndex,
   states: Vec<NodeState>,
   stack: Vec<ModuleIndex>,
+  sources_to_revisit: Vec<ModuleIndex>,
   circular_info: &'a mut CircularModulesInfo,
 }
 
@@ -202,13 +230,26 @@ impl<'a> CycleDetector<'a> {
       next_index: ModuleIndex::default(),
       states: vec![NodeState::default(); size],
       stack: Vec::with_capacity(size),
+      sources_to_revisit: Vec::new(),
       circular_info,
     }
   }
 
   fn find_circular_modules_info(mut self) {
-    for module_index in 0..self.graph.modules.len() {
-      let module_index = ModuleIndex::from_usize(module_index);
+    self.visit_modules((0..self.graph.modules.len()).map(ModuleIndex::from_usize));
+
+    if !self.sources_to_revisit.is_empty() {
+      let sources = std::mem::take(&mut self.sources_to_revisit);
+      self.next_index = ModuleIndex::default();
+      for &source in &sources {
+        *self.state_mut(source) = NodeState::default();
+      }
+      self.visit_modules(sources);
+    }
+  }
+
+  fn visit_modules(&mut self, modules: impl IntoIterator<Item = ModuleIndex>) {
+    for module_index in modules {
       if self.state(module_index).index.is_none() {
         self.connect(module_index);
       }
@@ -309,6 +350,15 @@ impl<'a> CycleDetector<'a> {
     let Some(cycle_paths) = self.circular_info.cycle_paths_mut() else {
       return;
     };
+
+    if component.iter().any(|&m| !self.graph.is_source_module(m)) {
+      self.sources_to_revisit.extend(
+        component
+          .into_iter()
+          .filter(|&m| self.graph.is_source_module(m)),
+      );
+      return;
+    }
 
     if component.len() == 1 {
       let module_index = component[0];

@@ -12,6 +12,14 @@ export default [
     message: /Circular dependency detected:[\s\S]*\.[\\/]deps[\\/]e\.js -> \.[\\/]deps[\\/]f\.js -> \.[\\/]deps[\\/]g\.js -> \.[\\/]deps[\\/]e\.js/,
   },
   {
+    compilerPath: /^mixed-context$/,
+    message: /mixed-context[\\/]a\.js -> \.[\\/]deps[\\/]mixed-context[\\/]a\.js/,
+  },
+  {
+    compilerPath: /^mixed-context$/,
+    message: /mixed-context[\\/]b\.js -> \.[\\/]deps[\\/]mixed-context[\\/]b\.js/,
+  },
+  {
     compilerPath: /^on-detected-can-report$/,
     message: /\.[\\/]deps[\\/]e\.js -> \.[\\/]deps[\\/]f\.js -> \.[\\/]deps[\\/]g\.js -> \.[\\/]deps[\\/]e\.js/,
   },
