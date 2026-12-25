@@ -371,7 +371,7 @@ fn handle_os_event(
       dir_id,
       filename,
       kind,
-      appeared,
+      rename_target,
     } => match filename {
       Some(name) => {
         let Some((entry_path, skip_initial_sibling)) = engine.dirs.get(dir_id).map(|dw| {
@@ -384,15 +384,14 @@ fn handle_os_event(
         if skip_initial_sibling {
           return;
         }
-        let explicit_remove = kind == crate::FsEventKind::Remove;
         engine.request_live_entry_stat_with_flags(
           dir_id,
           entry_path,
           super::types::LiveStatFlags {
-            appeared,
-            explicit_remove,
-            injected: false,
-            suppress_dir_events: false,
+            appeared: kind == crate::FsEventKind::Create,
+            explicit_remove: kind == crate::FsEventKind::Remove,
+            rename_target,
+            ..Default::default()
           },
         );
       }

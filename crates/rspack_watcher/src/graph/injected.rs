@@ -230,6 +230,7 @@ impl WatcherEngine {
           path.clone(),
           LiveStatFlags {
             appeared,
+            rename_target: false,
             explicit_remove,
             injected,
             suppress_dir_events,

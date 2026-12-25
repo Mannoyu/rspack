@@ -38,7 +38,7 @@ pub(crate) enum OsEvent {
     dir_id: DirId,
     filename: Option<String>,
     kind: FsEventKind,
-    appeared: bool,
+    rename_target: bool,
   },
   /// Watch installation failed or directory became unreachable.
   DirError { dir_id: DirId, gone: bool },

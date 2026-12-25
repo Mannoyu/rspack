@@ -244,6 +244,7 @@ pub(crate) enum ScanOutcome {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct LiveStatFlags {
   pub(crate) appeared: bool,
+  pub(crate) rename_target: bool,
   pub(crate) explicit_remove: bool,
   pub(crate) injected: bool,
   pub(crate) suppress_dir_events: bool,

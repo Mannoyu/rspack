@@ -24,8 +24,16 @@ async fn next_events(analyzer: &mut DirectoryAnalyzer) -> Vec<(InternedPath, FsE
     .expect("expected a watcher event")
 }
 
-#[tokio::test]
-async fn initial_scan_suppresses_replayed_directory_events_but_keeps_live_changes() {
+fn old_mtime() -> SystemTime {
+  UNIX_EPOCH + Duration::from_secs(1_600_000_000)
+}
+
+async fn scanned_directory() -> (
+  tempfile::TempDir,
+  DirectoryAnalyzer,
+  InternedPath,
+  InternedPath,
+) {
   let tmp = tempfile::tempdir().expect("create tempdir");
   let root = tmp
     .path()
@@ -34,10 +42,9 @@ async fn initial_scan_suppresses_replayed_directory_events_but_keeps_live_change
     .assert_utf8();
   let dir = InternedPath::from(root.join("optional"));
   let marker = InternedPath::from(root.join("marker.js"));
-  let old = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
   fs::create_dir(dir.as_path()).expect("create optional directory");
-  set_modified(&dir, old);
-  let mut analyzer = DirectoryAnalyzer::default();
+  set_modified(&dir, old_mtime());
+  let analyzer = DirectoryAnalyzer::default();
   analyzer
     .update(
       (vec![marker.clone()], vec![]),
@@ -59,6 +66,12 @@ async fn initial_scan_suppresses_replayed_directory_events_but_keeps_live_change
       .any(|(p, e)| p == dir.as_str() && *e == TimeInfoEntry::ExistenceOnlyTimeEntry)
   );
 
+  (tmp, analyzer, dir, marker)
+}
+
+#[tokio::test]
+async fn initial_scan_suppresses_replayed_directory_events_but_keeps_live_changes() {
+  let (_tmp, mut analyzer, dir, marker) = scanned_directory().await;
   let create = EventKind::Create(CreateKind::Folder);
   let metadata = EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any));
   notify(&analyzer, &dir, create);
@@ -71,7 +84,7 @@ async fn initial_scan_suppresses_replayed_directory_events_but_keeps_live_change
     [(marker, FsEventKind::Create)]
   );
 
-  let updated = old + Duration::from_secs(60);
+  let updated = old_mtime() + Duration::from_secs(60);
   set_modified(&dir, updated);
   notify(&analyzer, &dir, metadata);
   assert_eq!(
@@ -93,4 +106,58 @@ async fn initial_scan_suppresses_replayed_directory_events_but_keeps_live_change
     next_events(&mut analyzer).await,
     [(dir, FsEventKind::Create)]
   );
+}
+
+#[tokio::test]
+async fn first_injected_change_survives_the_scan_and_establishes_the_live_baseline() {
+  let (_tmp, mut analyzer, dir, marker) = scanned_directory().await;
+  analyzer.on_scanned_change(&dir);
+  analyzer.on_scanned_change(&dir);
+  fs::write(marker.as_path(), "ready").expect("write marker");
+  analyzer.on_scanned_change(&marker);
+  assert_eq!(
+    next_events(&mut analyzer).await,
+    [(dir, FsEventKind::Change)]
+  );
+  assert_eq!(
+    next_events(&mut analyzer).await,
+    [(marker, FsEventKind::Change)]
+  );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn rename_over_a_scanned_directory_with_the_same_mtime_reports_one_change() {
+  use notify::event::RenameMode;
+
+  for mode in [RenameMode::To, RenameMode::Both, RenameMode::Any] {
+    let (_tmp, mut analyzer, dir, marker) = scanned_directory().await;
+    let stage = InternedPath::from(dir.with_file_name("stage"));
+    fs::create_dir(stage.as_path()).expect("create replacement");
+    set_modified(&stage, old_mtime());
+    fs::rename(stage.as_path(), dir.as_path()).expect("replace without removing the destination");
+
+    let mut rename = Event::new(EventKind::Modify(ModifyKind::Name(mode)));
+    if mode == RenameMode::Both {
+      rename = rename.add_path(stage.as_std_path().to_owned());
+    }
+    analyzer.on_native_event(rename.add_path(dir.as_std_path().to_owned()));
+    notify(
+      &analyzer,
+      &dir,
+      EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)),
+    );
+    fs::write(marker.as_path(), "ready").expect("write marker");
+    notify(&analyzer, &marker, EventKind::Create(CreateKind::File));
+    assert_eq!(
+      next_events(&mut analyzer).await,
+      [(dir, FsEventKind::Change)],
+      "{mode:?}"
+    );
+    assert_eq!(
+      next_events(&mut analyzer).await,
+      [(marker, FsEventKind::Create)],
+      "{mode:?}"
+    );
+  }
 }

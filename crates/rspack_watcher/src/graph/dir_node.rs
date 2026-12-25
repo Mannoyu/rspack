@@ -365,8 +365,8 @@ impl DirNode {
       return false;
     };
     if let ReportedBaseline::ScannedDirectory(scanned) = rec.reported {
-      // Native events can replay setup writes. An explicit Create still announces the first live creation.
-      return is_dir && scanned == mtime && !(flags.injected && flags.appeared);
+      // A rename can replace a directory without changing its mtime or removing the target first.
+      return is_dir && scanned == mtime && !flags.injected && !flags.rename_target;
     }
     let present = if is_dir {
       ReportedBaseline::Directory(Some(mtime))

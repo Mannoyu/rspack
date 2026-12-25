@@ -16,6 +16,7 @@ impl LiveStatFlags {
   fn merge(mut self, other: Option<Self>) -> Self {
     if let Some(other) = other {
       self.appeared |= other.appeared;
+      self.rename_target |= other.rename_target;
       self.explicit_remove |= other.explicit_remove;
       self.injected |= other.injected;
       self.suppress_dir_events &= other.suppress_dir_events;

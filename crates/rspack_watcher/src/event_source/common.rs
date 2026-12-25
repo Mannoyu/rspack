@@ -275,10 +275,9 @@ pub(crate) fn route_notify_event(
       ) => FsEventKind::Change,
       _ => return,
     };
-    let appeared = kind == FsEventKind::Create;
-    let is_remove_or_rename = kind == FsEventKind::Remove
-      || (cfg!(target_os = "macos")
-        && matches!(event.kind, EventKind::Modify(ModifyKind::Name(_))));
+    let is_rename = matches!(event.kind, EventKind::Modify(ModifyKind::Name(_)));
+    let is_remove_or_rename =
+      kind == FsEventKind::Remove || (cfg!(target_os = "macos") && is_rename);
 
     let path = normalize_dir_path(&InternedPath::from(strip_windows_verbatim(
       raw_path.assert_utf8(),
@@ -301,7 +300,8 @@ pub(crate) fn route_notify_event(
         dir_id,
         filename: file_name.clone(),
         kind,
-        appeared,
+        // FSEvents can report a rename without identifying the source or destination.
+        rename_target: is_rename && kind != FsEventKind::Remove,
       });
     }
     if is_remove_or_rename {
@@ -313,7 +313,7 @@ pub(crate) fn route_notify_event(
           dir_id: *dir_id,
           filename: None,
           kind: FsEventKind::Remove,
-          appeared: false,
+          rename_target: false,
         });
       }
     } else if matches!(
@@ -325,7 +325,7 @@ pub(crate) fn route_notify_event(
           dir_id: *dir_id,
           filename: None,
           kind: FsEventKind::Change,
-          appeared: false,
+          rename_target: false,
         });
       }
     }
