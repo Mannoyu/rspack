@@ -166,8 +166,15 @@ pub(crate) enum ReportedBaseline {
   #[default]
   Unknown,
   Present(SystemTime),
+  ScannedDirectory(SystemTime),
   Directory(Option<SystemTime>),
   Absent,
+}
+
+impl ReportedBaseline {
+  pub(crate) fn is_directory(self) -> bool {
+    matches!(self, Self::Directory(_) | Self::ScannedDirectory(_))
+  }
 }
 
 #[derive(Default)]
@@ -188,7 +195,7 @@ impl FileRecord {
     // Seeing the file again clears a reported absence or stale directory baseline.
     // A scan that only records its time must still let the file's first event through.
     self.clear_absent();
-    if matches!(self.reported, ReportedBaseline::Directory(_)) {
+    if self.reported.is_directory() {
       self.reported = ReportedBaseline::Unknown;
     }
     if ignore_when_equal && self.time.is_some_and(|time| time.mtime == mtime) {

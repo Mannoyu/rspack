@@ -163,7 +163,7 @@ impl DirNode {
             entry_path,
             m,
             is_dir,
-            appeared,
+            flags,
             self.has_file_level_sub(entry_path, subs),
           )
         {

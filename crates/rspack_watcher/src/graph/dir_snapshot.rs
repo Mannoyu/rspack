@@ -166,18 +166,12 @@ impl DirNode {
     };
     if self.entry_subs.contains_key(&norm) {
       let record = self.files.entry(norm.clone()).or_default();
-      let dir_mtime = if initial {
-        match record.reported {
-          ReportedBaseline::Directory(existing) => existing,
-          ReportedBaseline::Unknown | ReportedBaseline::Present(_) | ReportedBaseline::Absent => {
-            None
-          }
-        }
-      } else {
-        mtime
-      };
       record.time = None;
-      record.reported = ReportedBaseline::Directory(dir_mtime);
+      record.reported = match (initial, record.reported, mtime) {
+        (true, live @ ReportedBaseline::Directory(Some(_)), _) => live,
+        (true, _, Some(mtime)) => ReportedBaseline::ScannedDirectory(mtime),
+        _ => ReportedBaseline::Directory(mtime),
+      };
     } else {
       self.clear_file(&norm, FileRecord::clear_present);
     }

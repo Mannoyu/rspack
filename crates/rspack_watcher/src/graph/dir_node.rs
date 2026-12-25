@@ -8,8 +8,8 @@ use smallvec::SmallVec;
 use super::{
   live_stat::ActiveStat,
   types::{
-    DirEffect, DirId, FileLink, OsWatchId, RealChain, ScopeId, SubConsumer, SubId, SubTarget,
-    Subscription,
+    DirEffect, DirId, FileLink, LiveStatFlags, OsWatchId, RealChain, ScopeId, SubConsumer, SubId,
+    SubTarget, Subscription,
   },
 };
 use crate::{
@@ -352,7 +352,7 @@ impl DirNode {
     path: &InternedPath,
     mtime: SystemTime,
     is_dir: bool,
-    appeared: bool,
+    flags: LiveStatFlags,
     has_file_sub: bool,
   ) -> bool {
     let mtime_ms = mtime_to_millis(mtime);
@@ -364,13 +364,17 @@ impl DirNode {
     let Some(rec) = self.files.get(path) else {
       return false;
     };
+    if let ReportedBaseline::ScannedDirectory(scanned) = rec.reported {
+      // Native events can replay setup writes. An explicit Create still announces the first live creation.
+      return is_dir && scanned == mtime && !(flags.injected && flags.appeared);
+    }
     let present = if is_dir {
       ReportedBaseline::Directory(Some(mtime))
     } else {
       ReportedBaseline::Present(mtime)
     };
     let scanned_match =
-      !is_dir && !(appeared && !has_file_sub) && rec.time.is_some_and(|t| t.mtime == mtime);
+      !is_dir && !(flags.appeared && !has_file_sub) && rec.time.is_some_and(|t| t.mtime == mtime);
     rec.reported == present
       || (is_dir && rec.reported == ReportedBaseline::Present(mtime))
       || scanned_match

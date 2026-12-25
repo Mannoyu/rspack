@@ -11,7 +11,7 @@ use super::{
 use crate::{
   TimeInfoEntries, TimeInfoEntry,
   paths::{LogicalPath, normalize_dir_path, os_dir_path},
-  time::{FileTime, ReportedBaseline, disk_mtime, fs_accuracy, metadata_mtime, mtime_safe_time},
+  time::{FileTime, disk_mtime, fs_accuracy, metadata_mtime, mtime_safe_time},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,7 +48,7 @@ fn is_known_subdir_entry(dw: &DirNode, path: &InternedPath) -> bool {
     || dw
       .files
       .get(path)
-      .is_some_and(|rec| matches!(rec.reported, ReportedBaseline::Directory(_)))
+      .is_some_and(|rec| rec.reported.is_directory())
 }
 
 fn compute_dfs_safe_times(
